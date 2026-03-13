@@ -1,0 +1,26 @@
+spring:
+  application:
+    name: fitness-tracker
+
+  datasource:
+    url: jdbc:postgresql://localhost:5432/fitness_tracker
+    username: postgres
+    password: 12345678
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+    database-platform: org.hibernate.dialect.PostgreSQLDialect
+
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
+
+server:
+  port: 3000
