@@ -14,6 +14,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
+
 @RestController
 @RequestMapping("/workouts")
 @Tag(name = "Workouts", description = "API for managing workouts")
@@ -60,9 +62,15 @@ public class WorkoutController {
             description = "Returns paginated list of workouts")
     @GetMapping
     public ResponseEntity<Page<WorkoutResponseDTO>> getAllWorkouts (
-            @Parameter(description = "Pagination and sorting parameters") Pageable pageable
+            @RequestParam(required = false) String type,
+            @RequestParam(required = false) LocalDate dateFrom,
+            @RequestParam(required = false) LocalDate dateTo,
+            @RequestParam(required = false) Integer durationFrom,
+            @RequestParam(required = false) Integer durationTo,
+            Pageable pageable
     ){
-        Page<WorkoutResponseDTO> workouts = workoutService.getAllWorkouts(pageable);
+        Page<WorkoutResponseDTO> workouts = workoutService.getAllWorkouts(
+                type, dateFrom, dateTo, durationFrom, durationTo, pageable);
         return ResponseEntity.ok(workouts);
     }
 
