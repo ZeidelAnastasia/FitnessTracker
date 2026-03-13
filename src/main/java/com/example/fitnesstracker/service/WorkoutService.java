@@ -5,10 +5,14 @@ import com.example.fitnesstracker.dto.WorkoutResponseDTO;
 import com.example.fitnesstracker.entity.Workout;
 import com.example.fitnesstracker.mapper.WorkoutMapper;
 import com.example.fitnesstracker.repository.WorkoutRepository;
+import com.example.fitnesstracker.specification.WorkoutSpecification;
 import lombok.AllArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
+
+import java.time.LocalDate;
 
 @Service
 @AllArgsConstructor
@@ -39,8 +43,22 @@ public class WorkoutService {
         return workoutMapper.toResponseDTO(updateWorkout);
     }
 
-    public Page<WorkoutResponseDTO> getAllWorkouts(Pageable pageable){
-        Page<Workout> workouts = workoutRepository.findAll(pageable);
+    public Page<WorkoutResponseDTO> getAllWorkouts(
+            String type,
+            LocalDate dateFrom,
+            LocalDate dateTo,
+            Integer durationFrom,
+            Integer durationTo,
+            Pageable pageable
+    ){
+        Specification<Workout> spec = Specification
+                .where(WorkoutSpecification.hasType(type))
+                .and(WorkoutSpecification.dateAfter(dateFrom))
+                .and(WorkoutSpecification.dateBefore(dateTo))
+                .and(WorkoutSpecification.durationGreater(durationFrom))
+                .and(WorkoutSpecification.durationLess(durationTo));
+
+        Page<Workout> workouts = workoutRepository.findAll(spec, pageable);
 
         return workouts.map(workoutMapper::toResponseDTO);
     }
