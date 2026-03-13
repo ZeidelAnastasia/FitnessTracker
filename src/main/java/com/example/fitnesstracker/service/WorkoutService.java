@@ -3,6 +3,7 @@ package com.example.fitnesstracker.service;
 import com.example.fitnesstracker.dto.WorkoutRequestDTO;
 import com.example.fitnesstracker.dto.WorkoutResponseDTO;
 import com.example.fitnesstracker.entity.Workout;
+import com.example.fitnesstracker.exception.WorkoutNotFoundException;
 import com.example.fitnesstracker.mapper.WorkoutMapper;
 import com.example.fitnesstracker.repository.WorkoutRepository;
 import com.example.fitnesstracker.specification.WorkoutSpecification;
@@ -27,11 +28,13 @@ public class WorkoutService {
     }
 
     public void deleteWorkout(Long id){
-        Workout workout = workoutRepository.findById(id).orElseThrow(() -> new RuntimeException("Workout not found"));
+        Workout workout = workoutRepository.findById(id).orElseThrow(() -> new WorkoutNotFoundException(id));
+
+        workoutRepository.delete(workout);
     }
 
     public WorkoutResponseDTO updateWorkout(Long id, WorkoutRequestDTO requestDTO){
-        Workout workout = workoutRepository.findById(id).orElseThrow(() -> new RuntimeException("Workout not found"));
+        Workout workout = workoutRepository.findById(id).orElseThrow(() -> new WorkoutNotFoundException(id));
 
         workout.setTitle(requestDTO.getTitle());
         workout.setType(requestDTO.getType());
@@ -64,7 +67,7 @@ public class WorkoutService {
     }
 
     public WorkoutResponseDTO getWorkoutById(Long id){
-        Workout workout = workoutRepository.findById(id).orElseThrow(() -> new RuntimeException("Workout not found"));
+        Workout workout = workoutRepository.findById(id).orElseThrow(() -> new WorkoutNotFoundException(id));
 
         return workoutMapper.toResponseDTO(workout);
     }
