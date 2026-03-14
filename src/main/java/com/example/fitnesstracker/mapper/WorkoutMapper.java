@@ -3,7 +3,9 @@ package com.example.fitnesstracker.mapper;
 import com.example.fitnesstracker.dto.WorkoutRequestDTO;
 import com.example.fitnesstracker.dto.WorkoutResponseDTO;
 import com.example.fitnesstracker.entity.Workout;
+import org.springframework.stereotype.Component;
 
+@Component
 public class WorkoutMapper {
 
     public Workout toEntity(WorkoutRequestDTO dto) {
