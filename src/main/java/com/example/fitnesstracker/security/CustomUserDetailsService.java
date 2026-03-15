@@ -22,6 +22,7 @@ public class CustomUserDetailsService implements UserDetailsService {
                 .builder()
                 .username(user.getUsername())
                 .password(user.getPassword())
+                .authorities("USER")
                 .build();
     }
 }
