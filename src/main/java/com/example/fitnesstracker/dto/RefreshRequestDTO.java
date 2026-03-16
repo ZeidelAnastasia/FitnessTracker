@@ -5,6 +5,6 @@ import lombok.Setter;
 
 @Setter
 @Getter
-public class RefreshRequest {
+public class RefreshRequestDTO {
     private String refreshToken;
 }

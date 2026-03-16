@@ -2,7 +2,7 @@ package com.example.fitnesstracker.controller;
 
 import com.example.fitnesstracker.dto.AuthResponseDTO;
 import com.example.fitnesstracker.dto.LoginRequestDTO;
-import com.example.fitnesstracker.dto.RefreshRequest;
+import com.example.fitnesstracker.dto.RefreshRequestDTO;
 import com.example.fitnesstracker.dto.RegisterRequestDTO;
 import com.example.fitnesstracker.entity.RefreshToken;
 import com.example.fitnesstracker.repository.RefreshTokenRepository;
@@ -54,7 +54,7 @@ public class AuthController {
         description = "Refresh access token")
     @PostMapping("/refresh")
     public ResponseEntity<AuthResponseDTO> refresh(
-            @RequestBody RefreshRequest request
+            @RequestBody RefreshRequestDTO request
     ){
         RefreshToken token = repository.findByToken(request.getRefreshToken()).orElseThrow();
 

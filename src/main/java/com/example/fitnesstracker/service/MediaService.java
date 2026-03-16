@@ -44,6 +44,7 @@ public class MediaService {
         media.setContentType(file.getContentType());
         media.setSize(file.getSize());
         media.setUploadedAt(LocalDateTime.now());
+        media.setWorkout(workout);
 
         Media saved = mediaRepository.save(media);
 
