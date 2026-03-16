@@ -61,10 +61,10 @@ public class MediaController {
     })
     @GetMapping("/{id}")
     public ResponseEntity<Resource> getImage(
-            @PathVariable Long workoutId
+            @PathVariable Long id
     ) throws IOException {
 
-        Resource file = mediaService.getFile(workoutId);
+        Resource file = mediaService.getFile(id);
 
         return ResponseEntity.ok().contentType(MediaType.IMAGE_JPEG).body(file);
     }
