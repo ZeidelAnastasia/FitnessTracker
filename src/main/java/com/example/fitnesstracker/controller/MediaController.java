@@ -11,6 +11,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.core.io.InputStreamResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.List;
 
 @RestController
@@ -33,7 +35,7 @@ public class MediaController implements MediaApi {
     public ResponseEntity<MediaResponseDTO> uploadImage(
             @PathVariable Long workoutId,
             @RequestParam("file") MultipartFile file
-    ) throws IOException {
+    ) {
 
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(mediaService.upload(workoutId, file));
@@ -41,16 +43,20 @@ public class MediaController implements MediaApi {
 
     @Override
     @GetMapping("/{id}")
-    public ResponseEntity<Resource> getImage(@PathVariable Long id) throws IOException {
+    public ResponseEntity<Resource> getImage(@PathVariable Long id){
+
+        InputStream stream = mediaService.getFile(id);
 
         return ResponseEntity.ok()
                 .contentType(MediaType.IMAGE_JPEG)
-                .body(mediaService.getFile(id));
+                .body(new InputStreamResource(stream));
     }
 
     @Override
     @GetMapping("/{id}/media")
-    public ResponseEntity<List<MediaResponseDTO>> getWorkoutMedia(@PathVariable Long id) {
+    public ResponseEntity<List<MediaResponseDTO>> getWorkoutMedia(
+            @PathVariable Long id
+    ) {
         return ResponseEntity.ok(mediaService.getWorkoutMedia(id));
     }
 }

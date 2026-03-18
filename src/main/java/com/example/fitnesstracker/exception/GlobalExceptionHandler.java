@@ -14,79 +14,48 @@ import java.util.stream.Collectors;
 @ControllerAdvice
 public class GlobalExceptionHandler {
 
-    @ExceptionHandler(RuntimeException.class)
-    public ResponseEntity<ErrorResponse> handleRuntimeException(
-            RuntimeException ex,
+    @ExceptionHandler({
+            RuntimeException.class,
+            MethodArgumentNotValidException.class,
+            ConstraintViolationException.class
+    })
+    public ResponseEntity<ErrorResponse> handleBadRequest(
+            Exception ex,
             HttpServletRequest request
-    ){
-        ErrorResponse error = new ErrorResponse(
-                LocalDateTime.now(),
-                HttpStatus.BAD_REQUEST.value(),
-                "Runtime error",
-                ex.getMessage(),
-                request.getRequestURL().toString()
-        );
+    ) {
 
-        return new ResponseEntity<>(error, HttpStatus.BAD_REQUEST);
-    }
+        String message;
 
-    @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ErrorResponse> handleValidationException(
-        MethodArgumentNotValidException ex,
-        HttpServletRequest request
-    ){
-        String message = ex.getBindingResult()
-                .getFieldErrors().stream().map(e -> e.getField() + ": " + e.getDefaultMessage())
-                .collect(Collectors.joining(", "));
+        if (ex instanceof MethodArgumentNotValidException validationEx) {
+            message = validationEx.getBindingResult()
+                    .getFieldErrors()
+                    .stream()
+                    .map(e -> e.getField() + ": " + e.getDefaultMessage())
+                    .collect(Collectors.joining(", "));
+        } else {
+            message = ex.getMessage();
+        }
 
         ErrorResponse error = new ErrorResponse(
                 LocalDateTime.now(),
                 HttpStatus.BAD_REQUEST.value(),
-                "Validation error",
+                "Bad request",
                 message,
                 request.getRequestURL().toString()
         );
 
-        return new ResponseEntity<>(error, HttpStatus.BAD_REQUEST);
+        return ResponseEntity.badRequest().body(error);
     }
 
-    @ExceptionHandler(ConstraintViolationException.class)
-    public ResponseEntity<ErrorResponse> handleConstraintViolation(
-            ConstraintViolationException ex,
-            HttpServletRequest request
-    ){
-        ErrorResponse error = new ErrorResponse(
-                LocalDateTime.now(),
-                HttpStatus.BAD_REQUEST.value(),
-                "Constraint violation",
-                ex.getMessage(),
-                request.getRequestURL().toString()
-        );
-
-        return new ResponseEntity<>(error, HttpStatus.BAD_REQUEST);
-    }
-
-    @ExceptionHandler(WorkoutNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleWorkoutNotFound(
-            WorkoutNotFoundException ex,
-            HttpServletRequest request
-    ){
-        ErrorResponse error = new ErrorResponse(
-                LocalDateTime.now(),
-                HttpStatus.NOT_FOUND.value(),
-                "Not found",
-                ex.getMessage(),
-                request.getRequestURL().toString()
-        );
-
-        return new ResponseEntity<>(error, HttpStatus.NOT_FOUND);
-    }
-
-    @ExceptionHandler(MediaNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleMediaNotFound(
-            MediaNotFoundException ex,
+    @ExceptionHandler({
+            WorkoutNotFoundException.class,
+            MediaNotFoundException.class
+    })
+    public ResponseEntity<ErrorResponse> handleNotFound(
+            RuntimeException ex,
             HttpServletRequest request
     ) {
+
         ErrorResponse error = new ErrorResponse(
                 LocalDateTime.now(),
                 HttpStatus.NOT_FOUND.value(),
@@ -95,14 +64,15 @@ public class GlobalExceptionHandler {
                 request.getRequestURL().toString()
         );
 
-        return new ResponseEntity<>(error, HttpStatus.NOT_FOUND);
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(error);
     }
 
     @ExceptionHandler(ConflictException.class)
     public ResponseEntity<ErrorResponse> handleConflict(
             ConflictException ex,
             HttpServletRequest request
-    ){
+    ) {
+
         ErrorResponse error = new ErrorResponse(
                 LocalDateTime.now(),
                 HttpStatus.CONFLICT.value(),
@@ -111,14 +81,15 @@ public class GlobalExceptionHandler {
                 request.getRequestURL().toString()
         );
 
-        return new ResponseEntity<>(error, HttpStatus.CONFLICT);
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGeneralException(
             Exception ex,
             HttpServletRequest request
-    ){
+    ) {
+
         ErrorResponse error = new ErrorResponse(
                 LocalDateTime.now(),
                 HttpStatus.INTERNAL_SERVER_ERROR.value(),
@@ -127,6 +98,6 @@ public class GlobalExceptionHandler {
                 request.getRequestURL().toString()
         );
 
-        return new ResponseEntity<>(error, HttpStatus.INTERNAL_SERVER_ERROR);
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(error);
     }
 }

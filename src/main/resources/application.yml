@@ -3,10 +3,16 @@ spring:
     name: fitness-tracker
 
   datasource:
-    url: jdbc:postgresql://localhost:5432/fitness_tracker
-    username: postgres
-    password: 12345678
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
+
+  minio:
+    url: ${MINIO_URL}
+    access-key: ${MINIO_ACCESS_KEY}
+    secret-key: ${MINIO_SECRET_KEY}
+    bucket: ${MINIO_BUCKET}
 
   jpa:
     hibernate:
@@ -23,9 +29,9 @@ spring:
       max-request-size: 10MB
 
 server:
-  port: 8080
+  port: ${SERVER_PORT}
 
 jwt:
-  secret: veryveryveryveryveryveryveryveryverysecretkey
-  access-expiration: 900000
-  refresh-expiration: 3600000
+  secret: ${JWT_SECRET}
+  access-expiration: ${JWT_ACCESS_EXPIRATION}
+  refresh-expiration: ${JWT_REFRESH_EXPIRATION}

@@ -15,6 +15,7 @@ import org.springframework.validation.method.MethodValidationException;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -27,54 +28,51 @@ import java.util.UUID;
 public class MediaService {
     private final MediaRepository mediaRepository;
     private final WorkoutRepository workoutRepository;
+    private final S3Service s3Service;
     private final String uploadDir = "uploads/";
 
-    public MediaResponseDTO upload(Long workoutId, MultipartFile file) throws IOException {
+    public MediaResponseDTO upload(Long workoutId, MultipartFile file) {
 
-        Workout workout = workoutRepository.findById(workoutId).orElseThrow(() -> new WorkoutNotFoundException(workoutId));
+        Workout workout = workoutRepository.findById(workoutId)
+                .orElseThrow(() -> new WorkoutNotFoundException(workoutId));
 
-        String fileName = UUID.randomUUID() + "_" + file.getOriginalFilename();
-        Path path = Paths.get(uploadDir + fileName);
-        Files.createDirectories(path.getParent());
-        Files.write(path, file.getBytes());
+        String fileName = s3Service.uploadFile(file);
 
         Media media = new Media();
         media.setFileName(fileName);
-        media.setFilePath(path.toString());
-        media.setContentType(file.getContentType());
-        media.setSize(file.getSize());
-        media.setUploadedAt(LocalDateTime.now());
         media.setWorkout(workout);
+        media.setUploadedAt(LocalDateTime.now());
 
         Media saved = mediaRepository.save(media);
 
         return new MediaResponseDTO(
                 saved.getId(),
                 saved.getFileName(),
-                "/media/" + saved.getId(),
-                workoutId,
+                s3Service.getFileUrl(saved.getFileName()),
+                workout.getId(),
                 saved.getUploadedAt()
         );
     }
 
-    public Resource getFile(Long id) throws IOException{
-        Media media = mediaRepository.findById(id).orElseThrow(() -> new MediaNotFoundException(id));
+    public InputStream getFile(Long id) {
 
-        Path path = Paths.get(media.getFilePath());
+        Media media = mediaRepository.findById(id)
+                .orElseThrow(() -> new MediaNotFoundException(id));
 
-        return new UrlResource(path.toUri());
+        return s3Service.getFile(media.getFileName());
     }
 
-    public List<MediaResponseDTO> getWorkoutMedia(Long workoutId){
+    public List<MediaResponseDTO> getWorkoutMedia(Long workoutId) {
 
-        List<Media> mediaList = mediaRepository.findByWorkoutId(workoutId);
+        Workout workout = workoutRepository.findById(workoutId)
+                .orElseThrow(() -> new WorkoutNotFoundException(workoutId));
 
-        return mediaList.stream()
+        return mediaRepository.findByWorkoutId(workoutId).stream()
                 .map(media -> new MediaResponseDTO(
                         media.getId(),
                         media.getFileName(),
-                        "/media/" + media.getId(),
-                        media.getWorkout().getId(),
+                        s3Service.getFileUrl(media.getFileName()),
+                        workout.getId(),
                         media.getUploadedAt()
                 ))
                 .toList();

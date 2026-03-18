@@ -115,6 +115,13 @@
       <version>1.6.3</version>
       <scope>compile</scope>
     </dependency>
+
+    <dependency>
+      <groupId>io.minio</groupId>
+      <artifactId>minio</artifactId>
+      <version>8.6.0</version>
+      <scope>compile</scope>
+    </dependency>
   </dependencies>
 
   <build>
