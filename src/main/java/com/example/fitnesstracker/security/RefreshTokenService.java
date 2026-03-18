@@ -5,7 +5,6 @@ import com.example.fitnesstracker.entity.RefreshToken;
 import com.example.fitnesstracker.entity.User;
 import com.example.fitnesstracker.repository.RefreshTokenRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;

@@ -2,8 +2,6 @@ package com.example.fitnesstracker.controller;
 
 import com.example.fitnesstracker.dto.LoginRequestDTO;
 import com.example.fitnesstracker.dto.RefreshRequestDTO;
-import com.example.fitnesstracker.entity.RefreshToken;
-import com.example.fitnesstracker.entity.User;
 import com.example.fitnesstracker.dto.AuthResponseDTO;
 import com.example.fitnesstracker.dto.RegisterRequestDTO;
 import com.example.fitnesstracker.repository.RefreshTokenRepository;
@@ -20,8 +18,6 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import com.fasterxml.jackson.databind.ObjectMapper;
-
-import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
@@ -102,16 +98,11 @@ public class AuthControllerTest {
         RefreshRequestDTO request = new RefreshRequestDTO();
         request.setRefreshToken("refresh-token");
 
-        User user = new User();
-        user.setUsername("user");
+        AuthResponseDTO response =
+                new AuthResponseDTO("new-access-token", "refresh-token");
 
-        RefreshToken token = new RefreshToken();
-        token.setToken("refresh-token");
-        token.setUser(user);
-
-        when(refreshTokenRepository.findByToken("refresh-token")).thenReturn(Optional.of(token));
-
-        when(jwtService.generateToken("user")).thenReturn("new-access-token");
+        when(authService.refresh(any(RefreshRequestDTO.class)))
+                .thenReturn(response);
 
         mockMvc.perform(post("/auth/refresh")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -127,7 +118,8 @@ public class AuthControllerTest {
         RefreshRequestDTO request = new RefreshRequestDTO();
         request.setRefreshToken("invalid-token");
 
-        when(refreshTokenRepository.findByToken("invalid-token")).thenReturn(Optional.empty());
+        when(authService.refresh(any(RefreshRequestDTO.class)))
+                .thenThrow(new RuntimeException("Invalid token"));
 
         mockMvc.perform(post("/auth/refresh")
                         .contentType(MediaType.APPLICATION_JSON)

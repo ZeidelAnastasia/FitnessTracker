@@ -1,5 +1,6 @@
 package com.example.fitnesstracker.service;
 
+import com.example.fitnesstracker.dto.WorkoutFilterDTO;
 import com.example.fitnesstracker.dto.WorkoutRequestDTO;
 import com.example.fitnesstracker.dto.WorkoutResponseDTO;
 import com.example.fitnesstracker.entity.Workout;
@@ -24,7 +25,7 @@ public class WorkoutService {
     public WorkoutResponseDTO createWorkout(WorkoutRequestDTO requestDTO){
         Workout workout = workoutMapper.toEntity(requestDTO);
         Workout saveWorkout = workoutRepository.save(workout);
-        return workoutMapper.toResponseDTO(saveWorkout);
+        return workoutMapper.toDto(saveWorkout);
     }
 
     public void deleteWorkout(Long id){
@@ -36,39 +37,26 @@ public class WorkoutService {
     public WorkoutResponseDTO updateWorkout(Long id, WorkoutRequestDTO requestDTO){
         Workout workout = workoutRepository.findById(id).orElseThrow(() -> new WorkoutNotFoundException(id));
 
-        workout.setTitle(requestDTO.getTitle());
-        workout.setType(requestDTO.getType());
-        workout.setDate(requestDTO.getDate());
-        workout.setDuration(requestDTO.getDuration());
-        workout.setCalories(requestDTO.getCalories());
+        workoutMapper.updateWorkout(requestDTO, workout);
 
         Workout updateWorkout = workoutRepository.save(workout);
-        return workoutMapper.toResponseDTO(updateWorkout);
+        return workoutMapper.toDto(updateWorkout);
     }
 
     public Page<WorkoutResponseDTO> getAllWorkouts(
-            String type,
-            LocalDate dateFrom,
-            LocalDate dateTo,
-            Integer durationFrom,
-            Integer durationTo,
+            WorkoutFilterDTO filter,
             Pageable pageable
-    ){
-        Specification<Workout> spec = Specification
-                .where(WorkoutSpecification.hasType(type))
-                .and(WorkoutSpecification.dateAfter(dateFrom))
-                .and(WorkoutSpecification.dateBefore(dateTo))
-                .and(WorkoutSpecification.durationGreater(durationFrom))
-                .and(WorkoutSpecification.durationLess(durationTo));
+    ) {
+        Specification<Workout> spec = WorkoutSpecification.build(filter);
 
         Page<Workout> workouts = workoutRepository.findAll(spec, pageable);
 
-        return workouts.map(workoutMapper::toResponseDTO);
+        return workouts.map(workoutMapper::toDto);
     }
 
     public WorkoutResponseDTO getWorkoutById(Long id){
         Workout workout = workoutRepository.findById(id).orElseThrow(() -> new WorkoutNotFoundException(id));
 
-        return workoutMapper.toResponseDTO(workout);
+        return workoutMapper.toDto(workout);
     }
 }

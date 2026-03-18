@@ -3,35 +3,15 @@ package com.example.fitnesstracker.mapper;
 import com.example.fitnesstracker.dto.WorkoutRequestDTO;
 import com.example.fitnesstracker.dto.WorkoutResponseDTO;
 import com.example.fitnesstracker.entity.Workout;
-import org.springframework.stereotype.Component;
+import org.mapstruct.Mapper;
+import org.mapstruct.MappingTarget;
 
-@Component
-public class WorkoutMapper {
+@Mapper(componentModel = "spring")
+public interface WorkoutMapper {
 
-    public Workout toEntity(WorkoutRequestDTO dto) {
-        if (dto == null)
-            return null;
-        Workout workout = new Workout();
-        workout.setTitle(dto.getTitle());
-        workout.setType(dto.getType());
-        workout.setDate(dto.getDate());
-        workout.setDuration(dto.getDuration());
-        workout.setCalories(dto.getCalories());
+    Workout toEntity(WorkoutRequestDTO dto);
 
-        return workout;
-    }
+    WorkoutResponseDTO toDto(Workout workout);
 
-    public WorkoutResponseDTO toResponseDTO(Workout workout) {
-        if (workout == null)
-            return null;
-        WorkoutResponseDTO dto = new WorkoutResponseDTO();
-        dto.setId(workout.getId());
-        dto.setTitle(workout.getTitle());
-        dto.setType(workout.getType());
-        dto.setDate(workout.getDate());
-        dto.setDuration(workout.getDuration());
-        dto.setCalories(workout.getCalories());
-
-        return dto;
-    }
+    void updateWorkout(WorkoutRequestDTO dto, @MappingTarget Workout workout);
 }
