@@ -29,7 +29,6 @@ public class MediaService {
     private final MediaRepository mediaRepository;
     private final WorkoutRepository workoutRepository;
     private final S3Service s3Service;
-    private final String uploadDir = "uploads/";
 
     public MediaResponseDTO upload(Long workoutId, MultipartFile file) {
 

@@ -7,25 +7,24 @@ import com.example.fitnesstracker.exception.MediaNotFoundException;
 import com.example.fitnesstracker.exception.WorkoutNotFoundException;
 import com.example.fitnesstracker.repository.MediaRepository;
 import com.example.fitnesstracker.repository.WorkoutRepository;
+import com.example.fitnesstracker.utils.TestDataFactory;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Captor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.core.io.Resource;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.time.LocalDateTime;
+import java.io.InputStream;
 import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 public class MediaServiceTest {
@@ -36,114 +35,154 @@ public class MediaServiceTest {
     @Mock
     private WorkoutRepository workoutRepository;
 
+    @Mock
+    private S3Service s3Service;
+
     @InjectMocks
     private MediaService mediaService;
 
+    @Captor
+    private ArgumentCaptor<Media> mediaCaptor;
+
     @Test
-    void uploadTest() throws Exception{
+    void uploadTest() {
+        Long workoutId = 1L;
+        MockMultipartFile file = TestDataFactory.mockMultipartFile();
+        Workout workout = TestDataFactory.workout();
 
-        Workout workout = new Workout();
-        workout.setId(1L);
+        String generatedFileName = "generated_test.jpg";
+        Media savedMedia = TestDataFactory.media(10L, generatedFileName, workoutId);
 
-        MultipartFile file = new MockMultipartFile(
-                "file",
-                "photo.jpg",
-                "image/jpeg",
-                "test-data".getBytes()
+        MediaResponseDTO expectedResponse = TestDataFactory.mediaResponseDTO(
+                10L,
+                generatedFileName,
+                workoutId
         );
 
-        Media savedMedia = new Media();
-        savedMedia.setId(10L);
-        savedMedia.setFileName("generated_photo.jpg");
-        savedMedia.setFilePath("uploads/generated_photo.jpg");
-        savedMedia.setContentType("image/jpeg");
-        savedMedia.setSize(file.getSize());
-        savedMedia.setUploadedAt(LocalDateTime.now());
-        savedMedia.setWorkout(workout);
-
-        when(workoutRepository.findById(1L)).thenReturn(Optional.of(workout));
+        when(workoutRepository.findById(workoutId)).thenReturn(Optional.of(workout));
+        when(s3Service.uploadFile(any(MultipartFile.class))).thenReturn(generatedFileName);
         when(mediaRepository.save(any(Media.class))).thenReturn(savedMedia);
+        when(s3Service.getFileUrl(generatedFileName)).thenReturn(expectedResponse.getUrl());
 
-        MediaResponseDTO response = mediaService.upload(1L, file);
+        MediaResponseDTO actualResponse = mediaService.upload(workoutId, file);
 
-        assertNotNull(response);
-        assertEquals(10L, response.getId());
-        assertEquals(1L, response.getWorkoutId());
+        assertEquals(expectedResponse, actualResponse);
 
-        verify(mediaRepository).save(any(Media.class));
+        verify(s3Service).uploadFile(file);
+        verify(mediaRepository).save(mediaCaptor.capture());
+
+        Media capturedMedia = mediaCaptor.getValue();
+        assertEquals(generatedFileName, capturedMedia.getFileName());
+        assertEquals(workout, capturedMedia.getWorkout());
+        assertNotNull(capturedMedia.getUploadedAt());
     }
 
     @Test
-    void uploadExceptionTest(){
+    void uploadWorkoutNotFoundTest() {
+        Long workoutId = 1L;
+        MockMultipartFile file = TestDataFactory.mockMultipartFile();
 
-        MultipartFile file = new MockMultipartFile(
-                "file",
-                "photo.jpg",
-                "image/jpeg",
-                "data".getBytes()
-        );
-
-        when(workoutRepository.findById(1L))
-                .thenReturn(Optional.empty());
+        when(workoutRepository.findById(workoutId)).thenReturn(Optional.empty());
 
         assertThrows(WorkoutNotFoundException.class,
-                () -> mediaService.upload(1L, file));
+                () -> mediaService.upload(workoutId, file));
+
+        verify(s3Service, never()).uploadFile(any());
+        verify(mediaRepository, never()).save(any());
     }
 
     @Test
-    void getFileTest() throws Exception {
+    void getFileTest() {
+        Long mediaId = 1L;
+        Media media = TestDataFactory.media();
+        InputStream expectedInputStream = TestDataFactory.fileInputStream();
 
-        Path tempFile = Files.createTempFile("test", ".jpg");
+        when(mediaRepository.findById(mediaId)).thenReturn(Optional.of(media));
+        when(s3Service.getFile(media.getFileName())).thenReturn(expectedInputStream);
 
-        Media media = new Media();
-        media.setId(1L);
-        media.setFilePath(tempFile.toString());
+        InputStream actualInputStream = mediaService.getFile(mediaId);
 
-        when(mediaRepository.findById(1L)).thenReturn(Optional.of(media));
+        assertEquals(expectedInputStream, actualInputStream);
 
-        Resource resource = mediaService.getFile(1L);
-
-        assertNotNull(resource);
-        assertTrue(resource.exists());
+        verify(s3Service).getFile(media.getFileName());
     }
 
     @Test
-    void getFileExceptionTest(){
-        when(mediaRepository.findById(1L))
-                .thenReturn(Optional.empty());
+    void getFileNotFoundTest() {
+        Long mediaId = 1L;
+
+        when(mediaRepository.findById(mediaId)).thenReturn(Optional.empty());
 
         assertThrows(MediaNotFoundException.class,
-                () -> mediaService.getFile(1L));
+                () -> mediaService.getFile(mediaId));
+
+        verify(s3Service, never()).getFile(any());
     }
 
     @Test
-    void getWorkoutMediaTest(){
+    void getWorkoutMediaTest() {
+        Long workoutId = 1L;
+        Workout workout = TestDataFactory.workout();
+        List<Media> mediaList = TestDataFactory.mediaList();
 
-        Workout workout = new Workout();
-        workout.setId(1L);
+        MediaResponseDTO expected1 = TestDataFactory.mediaResponseDTO(1L, "photo1.jpg", 1L);
+        MediaResponseDTO expected2 = TestDataFactory.mediaResponseDTO(2L, "photo2.jpg", 1L);
+        List<MediaResponseDTO> expectedList = List.of(expected1, expected2);
 
-        Media media = new Media();
-        media.setId(10L);
-        media.setFileName("photo.jpg");
-        media.setWorkout(workout);
-        media.setUploadedAt(LocalDateTime.now());
+        when(workoutRepository.findById(workoutId)).thenReturn(Optional.of(workout));
+        when(mediaRepository.findByWorkoutId(workoutId)).thenReturn(mediaList);
+        when(s3Service.getFileUrl("photo1.jpg")).thenReturn(expected1.getUrl());
+        when(s3Service.getFileUrl("photo2.jpg")).thenReturn(expected2.getUrl());
 
-        when(mediaRepository.findByWorkoutId(1L)).thenReturn(List.of(media));
+        List<MediaResponseDTO> actualList = mediaService.getWorkoutMedia(workoutId);
 
-        List<MediaResponseDTO> result = mediaService.getWorkoutMedia(1L);
+        assertEquals(expectedList, actualList);
 
-        assertEquals(1, result.size());
-        assertEquals(10L, result.get(0).getId());
-        assertEquals(1L, result.get(0).getWorkoutId());
     }
 
     @Test
-    void getWorkoutMediaExceptionTest(){
+    void getWorkoutMediaWorkoutNotFoundTest() {
+        Long workoutId = 1L;
 
-        when(mediaRepository.findByWorkoutId(1L)).thenReturn(List.of());
+        when(workoutRepository.findById(workoutId)).thenReturn(Optional.empty());
 
-        List<MediaResponseDTO> result = mediaService.getWorkoutMedia(1L);
+        assertThrows(WorkoutNotFoundException.class,
+                () -> mediaService.getWorkoutMedia(workoutId));
 
-        assertTrue(result.isEmpty());
+        verify(mediaRepository, never()).findByWorkoutId(any());
+        verify(s3Service, never()).getFileUrl(any());
+    }
+
+    @Test
+    void getWorkoutMediaEmptyListTest() {
+        Long workoutId = 1L;
+        Workout workout = TestDataFactory.workout();
+        List<Media> emptyMediaList = List.of();
+        List<MediaResponseDTO> expectedList = List.of();
+
+        when(workoutRepository.findById(workoutId)).thenReturn(Optional.of(workout));
+        when(mediaRepository.findByWorkoutId(workoutId)).thenReturn(emptyMediaList);
+
+        List<MediaResponseDTO> actualList = mediaService.getWorkoutMedia(workoutId);
+
+        assertEquals(expectedList, actualList);
+
+        verify(s3Service, never()).getFileUrl(any());
+    }
+
+    @Test
+    void uploadWithS3ExceptionTest() {
+        Long workoutId = 1L;
+        MockMultipartFile file = TestDataFactory.mockMultipartFile();
+        Workout workout = TestDataFactory.workout();
+
+        when(workoutRepository.findById(workoutId)).thenReturn(Optional.of(workout));
+        when(s3Service.uploadFile(any(MultipartFile.class)))
+                .thenThrow(new RuntimeException("S3 upload failed"));
+
+        assertThrows(RuntimeException.class,
+                () -> mediaService.upload(workoutId, file));
+
+        verify(mediaRepository, never()).save(any());
     }
 }

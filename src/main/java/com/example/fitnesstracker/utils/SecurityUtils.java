@@ -1,4 +1,4 @@
-package com.example.fitnesstracker.security;
+package com.example.fitnesstracker.utils;
 
 import com.example.fitnesstracker.entity.User;
 import org.springframework.security.core.context.SecurityContextHolder;

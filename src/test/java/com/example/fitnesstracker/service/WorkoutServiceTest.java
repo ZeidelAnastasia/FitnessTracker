@@ -1,13 +1,17 @@
 package com.example.fitnesstracker.service;
 
+import com.example.fitnesstracker.dto.WorkoutFilterDTO;
 import com.example.fitnesstracker.dto.WorkoutRequestDTO;
 import com.example.fitnesstracker.dto.WorkoutResponseDTO;
 import com.example.fitnesstracker.entity.Workout;
 import com.example.fitnesstracker.exception.WorkoutNotFoundException;
 import com.example.fitnesstracker.mapper.WorkoutMapper;
 import com.example.fitnesstracker.repository.WorkoutRepository;
+import com.example.fitnesstracker.utils.TestDataFactory;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Captor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -38,157 +42,142 @@ public class WorkoutServiceTest {
     @InjectMocks
     private WorkoutService workoutService;
 
+    @Captor
+    private ArgumentCaptor<Workout> workoutCaptor;
+
     @Test
-    void createWorkoutTest(){
-        Workout workout = new Workout();
-        workout.setTitle("Running");
+    void createWorkoutTest() {
+        WorkoutRequestDTO request = TestDataFactory.workoutRequestDTO();
+        Workout workout = TestDataFactory.workout();
+        Workout savedWorkout = TestDataFactory.workout();
+        savedWorkout.setId(1L);
+        WorkoutResponseDTO expectedResponse = TestDataFactory.workoutResponseDTO();
 
-        WorkoutRequestDTO workoutRequest = new WorkoutRequestDTO();
-        workoutRequest.setTitle("Running");
+        when(workoutMapper.toEntity(request)).thenReturn(workout);
+        when(workoutRepository.save(workout)).thenReturn(savedWorkout);
+        when(workoutMapper.toDto(savedWorkout)).thenReturn(expectedResponse);
 
-        Workout saved = new Workout();
-        saved.setId(1L);
-        saved.setTitle("Running");
+        WorkoutResponseDTO actualResponse = workoutService.createWorkout(request);
 
-        WorkoutResponseDTO workoutResponse = new WorkoutResponseDTO();
-        workoutResponse.setId(1L);
-        workoutResponse.setTitle("Running");
-
-        when(workoutMapper.toEntity(workoutRequest)).thenReturn(workout);
-        when(workoutRepository.save(workout)).thenReturn(saved);
-        when(workoutMapper.toResponseDTO(saved)).thenReturn(workoutResponse);
-
-        WorkoutResponseDTO result = workoutService.createWorkout(workoutRequest);
-
-        assertNotNull(result);
-        assertEquals("Running", result.getTitle());
+        assertEquals(expectedResponse, actualResponse);
+        verify(workoutMapper).toEntity(request);
+        verify(workoutRepository).save(workout);
+        verify(workoutMapper).toDto(savedWorkout);
     }
 
     @Test
-    void deleteWorkoutTest(){
-        Workout workout = new Workout();
-        workout.setId(1L);
+    void deleteWorkoutTest() {
+        Workout workout = TestDataFactory.workout();
 
         when(workoutRepository.findById(1L)).thenReturn(Optional.of(workout));
 
         workoutService.deleteWorkout(1L);
 
+        verify(workoutRepository).findById(1L);
         verify(workoutRepository).delete(workout);
     }
 
     @Test
-    void deleteWorkoutExceptionTest(){
-
+    void deleteWorkoutNotFoundTest() {
         when(workoutRepository.findById(1L)).thenReturn(Optional.empty());
 
-        assertThrows(WorkoutNotFoundException.class, () -> {
-            workoutService.deleteWorkout(1L);
-        });
+        assertThrows(WorkoutNotFoundException.class, () -> workoutService.deleteWorkout(1L));
 
-        verify(workoutRepository, never()).delete(any(Workout.class));
+        verify(workoutRepository).findById(1L);
+        verify(workoutRepository, never()).delete((Workout) any());
     }
 
     @Test
-    void updateWorkoutTest(){
-        Workout workout = new Workout();
-        workout.setId(1L);
-        workout.setTitle("Old");
+    void updateWorkoutTest() {
+        Workout existingWorkout = TestDataFactory.workout();
+        existingWorkout.setTitle("Old Title");
 
-        WorkoutRequestDTO workoutRequest = new WorkoutRequestDTO();
-        workoutRequest.setTitle("Updated");
+        WorkoutRequestDTO request = TestDataFactory.workoutRequestDTO("Updated Title", "Evening run", 45, 400);
+        Workout updatedWorkout = TestDataFactory.workout();
+        updatedWorkout.setTitle("Updated Title");
+        WorkoutResponseDTO expectedResponse = TestDataFactory.workoutResponseDTO(1L, "Updated Title");
 
-        WorkoutResponseDTO workoutResponse = new WorkoutResponseDTO();
-        workoutResponse.setId(1L);
-        workoutResponse.setTitle("Updated");
+        when(workoutRepository.findById(1L)).thenReturn(Optional.of(existingWorkout));
+        when(workoutRepository.save(existingWorkout)).thenReturn(updatedWorkout);
+        when(workoutMapper.toDto(updatedWorkout)).thenReturn(expectedResponse);
 
-        when(workoutRepository.findById(1L)).thenReturn(Optional.of(workout));
-        when(workoutRepository.save(any())).thenReturn(workout);
-        when(workoutMapper.toResponseDTO(workout)).thenReturn(workoutResponse);
+        WorkoutResponseDTO actualResponse = workoutService.updateWorkout(1L, request);
 
-        WorkoutResponseDTO result = workoutService.updateWorkout(1L, workoutRequest);
-
-        assertEquals("Updated", result.getTitle());
+        assertEquals(expectedResponse, actualResponse);
+        verify(workoutRepository).findById(1L);
+        verify(workoutMapper).updateWorkout(request, existingWorkout);
+        verify(workoutRepository).save(existingWorkout);
+        verify(workoutMapper).toDto(updatedWorkout);
     }
 
     @Test
-    void updateWorkoutExceptionTest(){
-
-        WorkoutRequestDTO request = new WorkoutRequestDTO();
-        request.setTitle("Updated");
+    void updateWorkoutNotFoundTest() {
+        WorkoutRequestDTO request = TestDataFactory.workoutRequestDTO();
 
         when(workoutRepository.findById(1L)).thenReturn(Optional.empty());
 
-        assertThrows(WorkoutNotFoundException.class, () -> {
-            workoutService.updateWorkout(1L, request);
-        });
+        assertThrows(WorkoutNotFoundException.class, () -> workoutService.updateWorkout(1L, request));
 
+        verify(workoutRepository).findById(1L);
         verify(workoutRepository, never()).save(any());
     }
 
     @Test
-    void getWorkoutByIdTest (){
-        Workout workout = new Workout();
-        workout.setId(1L);
-        workout.setTitle("Running");
-
-        WorkoutResponseDTO workoutResponse = new WorkoutResponseDTO();
-        workoutResponse.setId(1L);
-        workoutResponse.setTitle("Running");
+    void getWorkoutByIdTest() {
+        Workout workout = TestDataFactory.workout();
+        WorkoutResponseDTO expectedResponse = TestDataFactory.workoutResponseDTO();
 
         when(workoutRepository.findById(1L)).thenReturn(Optional.of(workout));
-        when(workoutMapper.toResponseDTO(workout)).thenReturn(workoutResponse);
+        when(workoutMapper.toDto(workout)).thenReturn(expectedResponse);
 
-        WorkoutResponseDTO result = workoutService.getWorkoutById(1L);
+        WorkoutResponseDTO actualResponse = workoutService.getWorkoutById(1L);
 
-        assertEquals("Running", result.getTitle());
+        assertEquals(expectedResponse, actualResponse);
+        verify(workoutRepository).findById(1L);
+        verify(workoutMapper).toDto(workout);
     }
 
     @Test
-    void getWorkoutByIdExceptionTest(){
-
+    void getWorkoutByIdNotFoundTest() {
         when(workoutRepository.findById(1L)).thenReturn(Optional.empty());
 
-        assertThrows(WorkoutNotFoundException.class, () -> {
-            workoutService.getWorkoutById(1L);
-        });
+        assertThrows(WorkoutNotFoundException.class, () -> workoutService.getWorkoutById(1L));
+
+        verify(workoutRepository).findById(1L);
     }
 
     @Test
-    void getAllWorkoutsTest(){
+    void getAllWorkoutsTest() {
+        WorkoutFilterDTO filter = new WorkoutFilterDTO();
         Pageable pageable = PageRequest.of(0, 10);
+        Workout workout = TestDataFactory.workout();
+        Page<Workout> workoutPage = new PageImpl<>(List.of(workout), pageable, 1);
+        WorkoutResponseDTO responseDTO = TestDataFactory.workoutResponseDTO();
+        Page<WorkoutResponseDTO> expectedPage = new PageImpl<>(List.of(responseDTO), pageable, 1);
 
-        Workout workout = new Workout();
-        workout.setTitle("Running");
+        when(workoutRepository.findAll(any(Specification.class), eq(pageable))).thenReturn(workoutPage);
+        when(workoutMapper.toDto(workout)).thenReturn(responseDTO);
 
-        Page<Workout> page = new PageImpl<>(List.of(workout));
+        Page<WorkoutResponseDTO> actualPage = workoutService.getAllWorkouts(filter, pageable);
 
-        WorkoutResponseDTO workoutResponse = new WorkoutResponseDTO();
-        workoutResponse.setTitle("Running");
-
-        when(workoutRepository.findAll(any(Specification.class), eq(pageable)))
-                .thenReturn(page);
-
-        when(workoutMapper.toResponseDTO(workout)).thenReturn(workoutResponse);
-
-        Page<WorkoutResponseDTO> result = workoutService.getAllWorkouts(
-                null, null, null, null, null, pageable
-        );
-
-        assertEquals(1, result.getTotalElements());
+        assertEquals(expectedPage.getContent(), actualPage.getContent());
+        assertEquals(expectedPage.getTotalElements(), actualPage.getTotalElements());
+        verify(workoutRepository).findAll(any(Specification.class), eq(pageable));
+        verify(workoutMapper).toDto(workout);
     }
 
     @Test
-    void getAllWorkoutsEmptyTest(){
+    void getAllWorkoutsEmptyTest() {
+        WorkoutFilterDTO filter = new WorkoutFilterDTO();
+        Pageable pageable = PageRequest.of(0, 10);
+        Page<Workout> emptyPage = new PageImpl<>(List.of(), pageable, 0);
 
-        Pageable pageable = PageRequest.of(0,10);
+        when(workoutRepository.findAll(any(Specification.class), eq(pageable))).thenReturn(emptyPage);
 
-        Page<Workout> page = new PageImpl<>(List.of());
-
-        when(workoutRepository.findAll(any(Specification.class), eq(pageable))).thenReturn(page);
-
-        Page<WorkoutResponseDTO> result = workoutService.getAllWorkouts(
-                null,null,null,null,null,pageable);
+        Page<WorkoutResponseDTO> result = workoutService.getAllWorkouts(filter, pageable);
 
         assertTrue(result.isEmpty());
+        assertEquals(0, result.getTotalElements());
+        verify(workoutRepository).findAll(any(Specification.class), eq(pageable));
     }
 }

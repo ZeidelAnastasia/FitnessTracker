@@ -3,7 +3,6 @@ package com.example.fitnesstracker.config;
 import lombok.Getter;
 import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.context.annotation.Configuration;
 import org.springframework.stereotype.Component;
 
 @Getter
@@ -13,5 +12,5 @@ import org.springframework.stereotype.Component;
 public class JwtProperties {
     private String secret;
     private long accessExpiration;
-    private  long refreshExpiration;
+    private long refreshExpiration;
 }

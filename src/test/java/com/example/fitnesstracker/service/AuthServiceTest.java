@@ -1,44 +1,38 @@
 package com.example.fitnesstracker.service;
 
 import com.example.fitnesstracker.dto.AuthResponseDTO;
-import com.example.fitnesstracker.dto.LoginRequestDTO;
-import com.example.fitnesstracker.dto.RegisterRequestDTO;
 import com.example.fitnesstracker.entity.RefreshToken;
 import com.example.fitnesstracker.entity.User;
-import com.example.fitnesstracker.repository.UserRepository;
+import com.example.fitnesstracker.repository.RefreshTokenRepository;
 import com.example.fitnesstracker.security.JwtService;
 import com.example.fitnesstracker.security.RefreshTokenService;
+import com.example.fitnesstracker.utils.TestDataFactory;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
-import java.util.NoSuchElementException;
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-public class AuthServiceTest {
+class AuthServiceTest {
 
     @Mock
     private AuthenticationManager authenticationManager;
-
     @Mock
     private JwtService jwtService;
-
     @Mock
     private RefreshTokenService refreshTokenService;
-
     @Mock
-    private UserRepository userRepository;
-
+    private RefreshTokenRepository repository;
+    @Mock
+    private UserService userService;
     @Mock
     private PasswordEncoder passwordEncoder;
 
@@ -46,82 +40,72 @@ public class AuthServiceTest {
     private AuthService authService;
 
     @Test
-    void registerTest(){
-        RegisterRequestDTO request = new RegisterRequestDTO();
-        request.setUsername("user");
-        request.setPassword("123");
+    void registerTest() {
+        var request = TestDataFactory.registerRequest();
+        User user = TestDataFactory.user();
+        RefreshToken refreshToken = TestDataFactory.refreshToken(user);
 
-        User user = new User();
-        user.setUsername("user");
-        user.setPassword("encoded");
+        when(passwordEncoder.encode(request.getPassword()))
+                .thenReturn("encodedPassword");
 
-        RefreshToken refreshToken = new RefreshToken();
-        refreshToken.setToken("refresh-token");
+        when(jwtService.generateToken(request.getUsername()))
+                .thenReturn("access-token");
 
-        when(userRepository.findByUsername("user")).thenReturn(Optional.empty());
-        when(passwordEncoder.encode("123")).thenReturn("encoded");
-        when(jwtService.generateToken("user")).thenReturn("access-token");
-        when(refreshTokenService.createRefreshToken(any())).thenReturn(refreshToken);
+        when(refreshTokenService.createRefreshToken(any(User.class)))
+                .thenReturn(refreshToken);
 
-        AuthResponseDTO response = authService.register(request);
+        AuthResponseDTO expected = TestDataFactory.authResponse();
 
-        assertNotNull(response);
-        assertEquals("access-token", response.getAccessToken());
-        assertEquals("refresh-token", response.getRefreshToken());
+        AuthResponseDTO actual = authService.register(request);
+
+        assertEquals(expected, actual);
+
+        verify(userService).checkUserNotExists(request.getUsername());
+        verify(userService).save(any(User.class));
     }
 
     @Test
-    void registerExceptionTest(){
-        RegisterRequestDTO request = new RegisterRequestDTO();
-        request.setUsername("user");
-        request.setPassword("123");
+    void loginTest() {
+        var request = TestDataFactory.loginRequest();
+        User user = TestDataFactory.user();
+        RefreshToken refreshToken = TestDataFactory.refreshToken(user);
 
-        when(userRepository.findByUsername("user")).thenReturn(Optional.of(new User()));
+        when(userService.getByUsername(request.getUsername()))
+                .thenReturn(user);
 
-        assertThrows(RuntimeException.class, () -> authService.register(request));
-        verify(userRepository, never()).save(any());
-    }
-
-    @Test
-    void loginTest(){
-        LoginRequestDTO request = new LoginRequestDTO();
-        request.setUsername("user");
-        request.setPassword("123");
-
-        User user = new User();
-        user.setUsername("user");
-
-        RefreshToken refreshToken = new RefreshToken();
-        refreshToken.setToken("refresh-token");
-
-        when(userRepository.findByUsername("user"))
-                .thenReturn(Optional.of(user));
-
-        when(jwtService.generateToken("user"))
+        when(jwtService.generateToken(user.getUsername()))
                 .thenReturn("access-token");
 
         when(refreshTokenService.createRefreshToken(user))
                 .thenReturn(refreshToken);
 
-        AuthResponseDTO response = authService.login(request);
+        AuthResponseDTO expected = TestDataFactory.authResponse();
 
-        assertNotNull(response);
-        assertEquals("access-token", response.getAccessToken());
-        assertEquals("refresh-token", response.getRefreshToken());
+        AuthResponseDTO actual = authService.login(request);
 
-        verify(authenticationManager).authenticate(
-                new UsernamePasswordAuthenticationToken("user", "123")
-        );
+        assertEquals(expected, actual);
+
+        verify(authenticationManager).authenticate(any());
     }
 
     @Test
-    void loginExceptionTest(){
-        LoginRequestDTO loginRequest = new LoginRequestDTO();
-        loginRequest.setUsername("user");
-        loginRequest.setPassword("123");
+    void refreshTest() {
+        var request = TestDataFactory.refreshRequest();
+        User user = TestDataFactory.user();
+        RefreshToken token = TestDataFactory.refreshToken(user);
 
-        when(userRepository.findByUsername("user")).thenReturn(Optional.empty());
+        when(repository.findByToken(request.getRefreshToken()))
+                .thenReturn(Optional.of(token));
 
-        assertThrows(NoSuchElementException.class, () -> authService.login(loginRequest));
+        when(jwtService.generateToken(user.getUsername()))
+                .thenReturn("access-token");
+
+        AuthResponseDTO expected = TestDataFactory.authResponse();
+
+        AuthResponseDTO actual = authService.refresh(request);
+
+        assertEquals(expected, actual);
+
+        verify(refreshTokenService).verifyExpiration(token);
     }
 }

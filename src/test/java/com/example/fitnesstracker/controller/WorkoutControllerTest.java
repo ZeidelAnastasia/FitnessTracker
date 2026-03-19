@@ -1,10 +1,12 @@
 package com.example.fitnesstracker.controller;
 
+import com.example.fitnesstracker.dto.WorkoutFilterDTO;
 import com.example.fitnesstracker.dto.WorkoutRequestDTO;
 import com.example.fitnesstracker.dto.WorkoutResponseDTO;
 import com.example.fitnesstracker.exception.WorkoutNotFoundException;
 import com.example.fitnesstracker.security.JwtService;
 import com.example.fitnesstracker.service.WorkoutService;
+import com.example.fitnesstracker.utils.TestDataFactory;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.junit.jupiter.api.BeforeEach;
@@ -21,11 +23,14 @@ import org.springframework.http.MediaType;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.*;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -57,32 +62,24 @@ class WorkoutControllerTest {
     @Test
     void createWorkoutTest() throws Exception {
 
-        WorkoutRequestDTO request = new WorkoutRequestDTO();
-        request.setTitle("Running");
-        request.setType("Morning run");
-        request.setDuration(30);
-        request.setCalories(300);
-        request.setDate(LocalDate.now());
-
-        WorkoutResponseDTO response = new WorkoutResponseDTO();
-        response.setId(1L);
-        response.setTitle("Running");
-        request.setType("Morning run");
-        request.setDuration(30);
-        request.setCalories(300);
-        request.setDate(LocalDate.now());
+        WorkoutRequestDTO request = TestDataFactory.workoutRequestDTO();
+        WorkoutResponseDTO expectedResponse = TestDataFactory.workoutResponseDTO();
 
         when(workoutService.createWorkout(any(WorkoutRequestDTO.class)))
-                .thenReturn(response);
+                .thenReturn(expectedResponse);
 
-        mockMvc.perform(post("/workouts")
+        MvcResult result = mockMvc.perform(post("/workouts")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.id").value(1))
-                .andExpect(jsonPath("$.title").value("Running"));
-    }
+                .andReturn();
 
+        WorkoutResponseDTO actualResponse = objectMapper.readValue(
+                result.getResponse().getContentAsString(),
+                WorkoutResponseDTO.class
+        );
+        assertEquals(expectedResponse, actualResponse);
+    }
 
     @Test
     void deleteWorkoutTest() throws Exception {
@@ -95,88 +92,55 @@ class WorkoutControllerTest {
         verify(workoutService).deleteWorkout(1L);
     }
 
+    @Test
+    void deleteWorkoutNotFoundTest() throws Exception {
+
+        doThrow(new WorkoutNotFoundException(1L))
+                .when(workoutService).deleteWorkout(1L);
+
+        mockMvc.perform(delete("/workouts/1"))
+                .andExpect(status().isNotFound());
+    }
 
     @Test
     void updateWorkoutTest() throws Exception {
 
-        WorkoutRequestDTO request = new WorkoutRequestDTO();
-        request.setTitle("Updated");
-        request.setType("Morning run");
-        request.setDuration(30);
-        request.setCalories(300);
-        request.setDate(LocalDate.now());
-
-        WorkoutResponseDTO response = new WorkoutResponseDTO();
-        response.setId(1L);
-        response.setTitle("Updated");
-        request.setType("Morning run");
-        request.setDuration(30);
-        request.setCalories(300);
-        request.setDate(LocalDate.now());
+        WorkoutRequestDTO request = TestDataFactory.workoutRequestDTO("Updated", "Evening run", 45, 400);
+        WorkoutResponseDTO expectedResponse = TestDataFactory.workoutResponseDTO(1L, "Updated");
 
         when(workoutService.updateWorkout(eq(1L), any(WorkoutRequestDTO.class)))
-                .thenReturn(response);
+                .thenReturn(expectedResponse);
 
-        mockMvc.perform(put("/workouts/1")
+        MvcResult result = mockMvc.perform(put("/workouts/1")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.title").value("Updated"));
-    }
+                .andReturn();
 
+        WorkoutResponseDTO actualResponse = objectMapper.readValue(
+                result.getResponse().getContentAsString(),
+                WorkoutResponseDTO.class
+        );
+        assertEquals(expectedResponse, actualResponse);
+    }
 
     @Test
     void getWorkoutByIdTest() throws Exception {
 
-        WorkoutResponseDTO response = new WorkoutResponseDTO();
-        response.setId(1L);
-        response.setTitle("Running");
+        WorkoutResponseDTO expectedResponse = TestDataFactory.workoutResponseDTO();
 
-        when(workoutService.getWorkoutById(1L)).thenReturn(response);
+        when(workoutService.getWorkoutById(1L)).thenReturn(expectedResponse);
 
-        mockMvc.perform(get("/workouts/1"))
+        MvcResult result = mockMvc.perform(get("/workouts/1"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(1))
-                .andExpect(jsonPath("$.title").value("Running"));
+                .andReturn();
+
+        WorkoutResponseDTO actualResponse = objectMapper.readValue(
+                result.getResponse().getContentAsString(),
+                WorkoutResponseDTO.class
+        );
+        assertEquals(expectedResponse, actualResponse);
     }
-
-
-    @Test
-    void getAllWorkoutsTest() throws Exception {
-
-        WorkoutResponseDTO workout = new WorkoutResponseDTO();
-        workout.setId(1L);
-        workout.setTitle("Running");
-
-        Page<WorkoutResponseDTO> page =
-                new PageImpl<>(List.of(workout));
-
-        when(workoutService.getAllWorkouts(
-                any(), any(), any(), any(), any(), any(Pageable.class)))
-                .thenReturn(page);
-
-        mockMvc.perform(get("/workouts"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content[0].title").value("Running"));
-    }
-
-
-    @Test
-    void getAllWorkoutsWithFiltersTest() throws Exception {
-
-        Page<WorkoutResponseDTO> page = new PageImpl<>(List.of());
-
-        when(workoutService.getAllWorkouts(
-                any(), any(), any(), any(), any(), any(Pageable.class)))
-                .thenReturn(page);
-
-        mockMvc.perform(get("/workouts")
-                        .param("type", "Running")
-                        .param("durationFrom", "10")
-                        .param("durationTo", "60"))
-                .andExpect(status().isOk());
-    }
-
 
     @Test
     void getWorkoutByIdNotFoundTest() throws Exception {
@@ -188,14 +152,80 @@ class WorkoutControllerTest {
                 .andExpect(status().isNotFound());
     }
 
+    @Test
+    void getAllWorkoutsTest() throws Exception {
+        Page<WorkoutResponseDTO> expectedPage = TestDataFactory.workoutResponsePage();
+
+        when(workoutService.getAllWorkouts(any(WorkoutFilterDTO.class), any()))
+                .thenReturn(expectedPage);
+
+        MvcResult result = mockMvc.perform(post("/workouts/search")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new WorkoutFilterDTO())))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        String jsonResponse = result.getResponse().getContentAsString();
+
+        assertTrue(jsonResponse.contains("\"content\":["));
+        assertTrue(jsonResponse.contains("\"totalElements\":1"));
+    }
 
     @Test
-    void deleteWorkoutNotFoundTest() throws Exception {
+    void getAllWorkoutsWithFiltersTest() throws Exception {
+        WorkoutFilterDTO filter = TestDataFactory.workoutFilterDTO("Running", 10, 60);
+        Page<WorkoutResponseDTO> expectedPage = TestDataFactory.workoutResponsePage();
 
-        doThrow(new WorkoutNotFoundException(1L))
-                .when(workoutService).deleteWorkout(1L);
+        when(workoutService.getAllWorkouts(any(WorkoutFilterDTO.class), any()))
+                .thenReturn(expectedPage);
 
-        mockMvc.perform(delete("/workouts/1"))
-                .andExpect(status().isNotFound());
+        MvcResult result = mockMvc.perform(post("/workouts/search")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(filter)))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        String jsonResponse = result.getResponse().getContentAsString();
+
+        assertTrue(jsonResponse.contains("\"content\":["));
+        assertTrue(jsonResponse.contains("\"totalElements\":1"));
+    }
+
+    @Test
+    void getAllWorkoutsEmptyFilterTest() throws Exception {
+        Page<WorkoutResponseDTO> expectedPage = TestDataFactory.workoutResponsePage();
+
+        when(workoutService.getAllWorkouts(any(WorkoutFilterDTO.class), any()))
+                .thenReturn(expectedPage);
+
+        MvcResult result = mockMvc.perform(post("/workouts/search")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        String jsonResponse = result.getResponse().getContentAsString();
+
+        assertTrue(jsonResponse.contains("\"content\":["));
+        assertTrue(jsonResponse.contains("\"totalElements\":1"));
+    }
+
+    @Test
+    void getAllWorkoutsEmptyResultTest() throws Exception {
+        Page<WorkoutResponseDTO> expectedPage = TestDataFactory.emptyWorkoutResponsePage();
+
+        when(workoutService.getAllWorkouts(any(WorkoutFilterDTO.class), any()))
+                .thenReturn(expectedPage);
+
+        MvcResult result = mockMvc.perform(post("/workouts/search")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new WorkoutFilterDTO())))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        String jsonResponse = result.getResponse().getContentAsString();
+
+        assertTrue(jsonResponse.contains("\"content\":[]"));
+        assertTrue(jsonResponse.contains("\"totalElements\":0"));
     }
 }

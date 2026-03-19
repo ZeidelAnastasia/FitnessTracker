@@ -2,6 +2,7 @@ package com.example.fitnesstracker.security;
 
 import com.example.fitnesstracker.entity.User;
 import com.example.fitnesstracker.repository.UserRepository;
+import com.example.fitnesstracker.utils.UserPrincipal;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
