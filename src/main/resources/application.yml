@@ -8,12 +8,6 @@ spring:
     password: ${DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
 
-  minio:
-    url: ${MINIO_URL}
-    access-key: ${MINIO_ACCESS_KEY}
-    secret-key: ${MINIO_SECRET_KEY}
-    bucket: ${MINIO_BUCKET}
-
   jpa:
     hibernate:
       ddl-auto: validate
@@ -27,7 +21,12 @@ spring:
     enabled: true
     locations: classpath:db/migration
     validate-on-migrate: true
-    baseline-on-migrate: true
+
+  minio:
+    url: ${MINIO_URL}
+    access-key: ${MINIO_ACCESS_KEY}
+    secret-key: ${MINIO_SECRET_KEY}
+    bucket: ${MINIO_BUCKET}
 
   servlet:
     multipart:
