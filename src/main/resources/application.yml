@@ -33,6 +33,15 @@ spring:
       max-file-size: 10MB
       max-request-size: 10MB
 
+  cloud:
+    openfeign:
+      client:
+        config:
+          user-service:
+            connectTimeout: 5000
+            readTimeout: 5000
+            loggerLevel: basic
+
 server:
   port: ${SERVER_PORT}
 
@@ -40,3 +49,8 @@ jwt:
   secret: ${JWT_SECRET}
   access-expiration: ${JWT_ACCESS_EXPIRATION}
   refresh-expiration: ${JWT_REFRESH_EXPIRATION}
+
+fitness:
+  services:
+    user:
+      url: ${USER_SERVICE_URL:http://localhost:8081}
